@@ -1,0 +1,60 @@
+# .NET build output
+**/bin/
+**/obj/
+**/TestResults/
+**/artifacts/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+
+# Frontend dependencies and generated output
+**/node_modules/
+**/.next/
+**/out/
+**/build/
+**/coverage/
+**/.turbo/
+**/.vercel/
+**/playwright-report/
+**/test-results/
+**/*.tsbuildinfo
+**/next-env.d.ts
+.pnp
+.pnp.js
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.*.example
+**/appsettings.Local.json
+**/appsettings.*.local.json
+**/secrets.json
+**/secrets.*.json
+*.pem
+*.pfx
+*.p12
+
+# Logs, temporary files, and local databases
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.tmp
+*.temp
+*.db
+*.sqlite
+*.sqlite3
+
+# IDE and operating system files
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
