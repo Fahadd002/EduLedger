@@ -20,10 +20,7 @@ public class ReportRepository : IReportRepository
         var branch = await _db.Branches.AsNoTracking().FirstOrDefaultAsync(x => x.Id == branchId, cancellationToken);
         if (branch is null) return null;
 
-        var localStart = date.ToDateTime(TimeOnly.MinValue);
-        var localEnd = date.AddDays(1).ToDateTime(TimeOnly.MinValue);
-        var start = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(localStart, _timeZone));
-        var end = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(localEnd, _timeZone));
+        var (start, end) = DailyCollectionDateRange.GetUtcRange(date, _timeZone);
 
         var payments = await _db.Payments
             .AsNoTracking()

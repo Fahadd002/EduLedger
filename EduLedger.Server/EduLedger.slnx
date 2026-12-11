@@ -1,6 +1,11 @@
 <Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/tests/">
+    <Project Path="tests/EduLedger.Application.UnitTests/EduLedger.Application.UnitTests.csproj" />
+  </Folder>
   <Project Path="src/EduLedger.API/EduLedger.API.csproj" Id="8466dc18-0c8f-4711-a4a8-daaef1c025f8" />
   <Project Path="src/EduLedger.Application/EduLedger.Application.csproj" Id="8d8ea00c-9cb7-46a6-a6ee-f93a2a270e8f" />
   <Project Path="src/EduLedger.Domain/EduLedger.Domain.csproj" Id="0824b5e7-716d-4c20-9ab9-91c7973ecddc" />
   <Project Path="src/EduLedger.Infrastructure/EduLedger.Infrastructure.csproj" Id="c2b34b51-f2c5-4a63-bd29-076ffaaa0a16" />
+  <Project Path="tests/EduLedger.Infrastructure.UnitTests/EduLedger.Infrastructure.UnitTests.csproj" Id="925bd475-6937-480b-b6fd-00e662d931f5" />
 </Solution>
