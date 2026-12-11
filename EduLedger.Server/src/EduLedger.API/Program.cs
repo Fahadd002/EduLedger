@@ -1,4 +1,4 @@
-using EduLedger.API.Extensions;
+﻿using EduLedger.API.Extensions;
 using EduLedger.Infrastructure.Data;
 using EduLedger.Infrastructure.Extensions;
 using Mapster;
@@ -6,6 +6,18 @@ using NpgsqlTypes;
 using Serilog;
 using Serilog.Events;
 using Serilog.Sinks.PostgreSQL.ColumnWriters;
+
+var envDirectory = new DirectoryInfo(AppContext.BaseDirectory);
+
+while (envDirectory is not null && !File.Exists(Path.Combine(envDirectory.FullName, ".env")))
+{
+    envDirectory = envDirectory.Parent;
+}
+
+if (envDirectory is not null)
+{
+    DotNetEnv.Env.NoClobber().Load(Path.Combine(envDirectory.FullName, ".env"));
+}
 
 Log.Logger = new LoggerConfiguration()
     .WriteTo.File("Logs/web-log-.log", rollingInterval: RollingInterval.Day)
@@ -15,13 +27,18 @@ try
 {
     var builder = WebApplication.CreateBuilder(args);
 
-    var connectionString = builder.Configuration.GetConnectionString("db")
-        ?? throw new InvalidOperationException("Connection string 'db' not found.");
+    var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+        ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+    var redisConnectionString = builder.Configuration["Redis:ConnectionString"]
+        ?? throw new InvalidOperationException("Redis connection string 'Redis:ConnectionString' not found.");
+    var timeZoneId = builder.Configuration["App:TimeZone"] ?? "Asia/Dhaka";
+    var timeZone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
     var migrationAssembly = typeof(ApplicationDbContext).Assembly;
 
     #region Dependency Injection
     string rootPath = new DirectoryInfo(Directory.GetCurrentDirectory()).FullName;
     builder.Services.AddInfrastructureDependency(rootPath);
+    builder.Services.AddSingleton(timeZone);
     #endregion
 
     #region Cortex Mediator Configuration
@@ -71,6 +88,7 @@ try
 
     #region DbContext Configuration
     builder.Services.AddDbContext(connectionString, migrationAssembly);
+    builder.Services.AddRedisCache(redisConnectionString);
     #endregion
 
     builder.Services.AddControllers();

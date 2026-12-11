@@ -7,16 +7,23 @@ namespace EduLedger.Infrastructure.Data.Repositories;
 public class ReportRepository : IReportRepository
 {
     private readonly ApplicationDbContext _db;
-    public ReportRepository(ApplicationDbContext db) { _db = db; }
+    private readonly TimeZoneInfo _timeZone;
+
+    public ReportRepository(ApplicationDbContext db, TimeZoneInfo timeZone)
+    {
+        _db = db;
+        _timeZone = timeZone;
+    }
 
     public async Task<DailyCollectionReportDTO?> GetDailyCollectionAsync(Guid branchId, DateOnly date, CancellationToken cancellationToken)
     {
         var branch = await _db.Branches.AsNoTracking().FirstOrDefaultAsync(x => x.Id == branchId, cancellationToken);
         if (branch is null) return null;
 
-        var bdOffset = TimeSpan.FromHours(6);
-        var start = new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), bdOffset);
-        var end = start.AddDays(1);
+        var localStart = date.ToDateTime(TimeOnly.MinValue);
+        var localEnd = date.AddDays(1).ToDateTime(TimeOnly.MinValue);
+        var start = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(localStart, _timeZone));
+        var end = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(localEnd, _timeZone));
 
         var payments = await _db.Payments
             .AsNoTracking()

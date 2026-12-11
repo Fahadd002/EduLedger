@@ -18,4 +18,13 @@ public class PaymentRepository : Repository<Payment, Guid>, IPaymentRepository
             .Include(x => x.Reversal)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
     }
+
+    public Task<Guid?> GetStudentIdByPaymentIdAsync(Guid id, CancellationToken cancellationToken)
+    {
+        return _db.Payments
+            .AsNoTracking()
+            .Where(payment => payment.Id == id)
+            .Select(payment => (Guid?)payment.Enrollment.StudentId)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
 }

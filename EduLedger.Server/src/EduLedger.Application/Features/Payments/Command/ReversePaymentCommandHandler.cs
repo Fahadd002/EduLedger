@@ -1,10 +1,12 @@
 ﻿using Cortex.Mediator.Commands;
+using EduLedger.Application.Common.Caching;
 using EduLedger.Application.Contracts;
 using EduLedger.Application.Exceptions;
 using EduLedger.Domain.DTOs;
 using EduLedger.Domain.Entities;
 using EduLedger.Domain.Utilities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using System.Text.Json;
 
 namespace EduLedger.Application.Features.Payments.Command;
@@ -12,7 +14,18 @@ namespace EduLedger.Application.Features.Payments.Command;
 public class ReversePaymentCommandHandler : ICommandHandler<ReversePaymentCommand, PaymentReversalResultDTO>
 {
     private readonly IApplicationUnitOfWork _uow;
-    public ReversePaymentCommandHandler(IApplicationUnitOfWork uow) { _uow = uow; }
+    private readonly ICacheService _cache;
+    private readonly ILogger<ReversePaymentCommandHandler> _logger;
+
+    public ReversePaymentCommandHandler(
+        IApplicationUnitOfWork uow,
+        ICacheService cache,
+        ILogger<ReversePaymentCommandHandler> logger)
+    {
+        _uow = uow;
+        _cache = cache;
+        _logger = logger;
+    }
 
     public async Task<PaymentReversalResultDTO> Handle(ReversePaymentCommand command, CancellationToken cancellationToken)
     {
@@ -24,15 +37,46 @@ public class ReversePaymentCommandHandler : ICommandHandler<ReversePaymentComman
         if (reversedAt > now)
             throw new ArgumentException("Reversal time cannot be in the future.");
 
+        var idempotencyKey = command.IdempotencyKey?.Trim();
+        if (idempotencyKey is null || !Guid.TryParse(idempotencyKey, out _))
+            throw new ArgumentException("A valid Idempotency-Key UUID is required.");
+
+        var idempotencyResponseKey = CacheKeys.IdempotencyResponse("reverse-payment", idempotencyKey);
+        var cachedResponse = await _cache.TryGetAsync<PaymentReversalResultDTO>(
+            idempotencyResponseKey,
+            cancellationToken);
+        if (cachedResponse.Value is not null)
+            return cachedResponse.Value;
+
+        var studentId = await _uow.PaymentRepository.GetStudentIdByPaymentIdAsync(
+            command.PaymentId,
+            cancellationToken);
+        if (studentId is null)
+            throw new NotFoundException("Payment not found.");
+
+        var idempotencyLock = await DistributedLockHelper.TryAcquireOrUseDatabaseLockAsync(
+            _cache,
+            _logger,
+            CacheKeys.IdempotencyLock(idempotencyKey),
+            "A request with this idempotency key is already in progress.",
+            cancellationToken);
+        await using var idempotencyLockLease = idempotencyLock;
+
+        var studentLock = await DistributedLockHelper.TryAcquireOrUseDatabaseLockAsync(
+            _cache,
+            _logger,
+            CacheKeys.StudentLock(studentId.Value),
+            "Another payment or reversal for this student is in progress.",
+            cancellationToken);
+        await using var studentLockLease = studentLock;
+
         await _uow.BeginTransactionAsync(cancellationToken);
         IdempotencyRecord? idempotencyRecord = null;
         try
         {
-            if (!string.IsNullOrWhiteSpace(command.IdempotencyKey))
+            if (idempotencyKey is not null)
             {
-                var key = command.IdempotencyKey.Trim();
-                if (key.Length > 128) throw new ArgumentException("Idempotency key cannot exceed 128 characters.");
-                var (record, created) = await _uow.IdempotencyRepository.TryCreateAsync(key, "reverse-payment", cancellationToken);
+                var (record, created) = await _uow.IdempotencyRepository.TryCreateAsync(idempotencyKey, "reverse-payment", cancellationToken);
                 if (record is null) throw new InvalidOperationException("Could not create idempotency record.");
                 if (record.Operation != "reverse-payment") throw new ConflictException("Idempotency key is already used for a different operation.");
                 if (!created)
@@ -42,6 +86,12 @@ public class ReversePaymentCommandHandler : ICommandHandler<ReversePaymentComman
                         var previous = JsonSerializer.Deserialize<PaymentReversalResultDTO>(record.ResponseJson);
                         await _uow.RollbackTransactionAsync(cancellationToken);
                         if (previous is null) throw new InvalidOperationException("Stored idempotency response is invalid.");
+                        if (idempotencyResponseKey is not null)
+                            await _cache.TrySetAsync(
+                                idempotencyResponseKey,
+                                previous,
+                                TimeSpan.FromHours(24),
+                                cancellationToken);
                         return previous;
                     }
                     await _uow.RollbackTransactionAsync(cancellationToken);
@@ -95,6 +145,12 @@ public class ReversePaymentCommandHandler : ICommandHandler<ReversePaymentComman
             }
 
             await _uow.CommitTransactionAsync(cancellationToken);
+            if (idempotencyResponseKey is not null)
+                await _cache.TrySetAsync(
+                    idempotencyResponseKey,
+                    result,
+                    TimeSpan.FromHours(24),
+                    cancellationToken);
             return result;
         }
         catch (DbUpdateException)

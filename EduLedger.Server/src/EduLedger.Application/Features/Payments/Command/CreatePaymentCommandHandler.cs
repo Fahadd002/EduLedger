@@ -1,9 +1,11 @@
 ﻿using Cortex.Mediator.Commands;
+using EduLedger.Application.Common.Caching;
 using EduLedger.Application.Contracts;
 using EduLedger.Application.Exceptions;
 using EduLedger.Domain.DTOs;
 using EduLedger.Domain.Entities;
 using EduLedger.Domain.Utilities;
+using Microsoft.Extensions.Logging;
 using System.Text.Json;
 
 namespace EduLedger.Application.Features.Payments.Command;
@@ -11,7 +13,18 @@ namespace EduLedger.Application.Features.Payments.Command;
 public class CreatePaymentCommandHandler : ICommandHandler<CreatePaymentCommand, PaymentResultDTO>
 {
     private readonly IApplicationUnitOfWork _uow;
-    public CreatePaymentCommandHandler(IApplicationUnitOfWork uow) { _uow = uow; }
+    private readonly ICacheService _cache;
+    private readonly ILogger<CreatePaymentCommandHandler> _logger;
+
+    public CreatePaymentCommandHandler(
+        IApplicationUnitOfWork uow,
+        ICacheService cache,
+        ILogger<CreatePaymentCommandHandler> logger)
+    {
+        _uow = uow;
+        _cache = cache;
+        _logger = logger;
+    }
 
     public async Task<PaymentResultDTO> Handle(CreatePaymentCommand command, CancellationToken cancellationToken)
     {
@@ -25,16 +38,42 @@ public class CreatePaymentCommandHandler : ICommandHandler<CreatePaymentCommand,
         if (receivedAt > now)
             throw new ArgumentException("Received time cannot be in the future.");
 
+        var idempotencyKey = command.IdempotencyKey?.Trim();
+        if (idempotencyKey is null || !Guid.TryParse(idempotencyKey, out _))
+            throw new ArgumentException("A valid Idempotency-Key UUID is required.");
+
+        var idempotencyResponseKey = CacheKeys.IdempotencyResponse("create-payment", idempotencyKey);
+        var cachedResponse = await _cache.TryGetAsync<PaymentResultDTO>(idempotencyResponseKey, cancellationToken);
+        if (cachedResponse.Value is not null)
+            return cachedResponse.Value;
+
+        var idempotencyLock = await DistributedLockHelper.TryAcquireOrUseDatabaseLockAsync(
+            _cache,
+            _logger,
+            CacheKeys.IdempotencyLock(idempotencyKey),
+            "A request with this idempotency key is already in progress.",
+            cancellationToken);
+
+        await using var idempotencyLockLease = idempotencyLock;
+
+        var studentLock = await DistributedLockHelper.TryAcquireOrUseDatabaseLockAsync(
+            _cache,
+            _logger,
+            CacheKeys.StudentLock(command.StudentId),
+            "Another payment or reversal for this student is in progress.",
+            cancellationToken);
+        await using var studentLockLease = studentLock;
+
         await _uow.BeginTransactionAsync(cancellationToken);
         IdempotencyRecord? idempotencyRecord = null;
+
         try
         {
-            if (!string.IsNullOrWhiteSpace(command.IdempotencyKey))
+            if (idempotencyKey is not null)
             {
-                var key = command.IdempotencyKey.Trim();
-                if (key.Length > 128) throw new ArgumentException("Idempotency key cannot exceed 128 characters.");
-                var (record, created) = await _uow.IdempotencyRepository.TryCreateAsync(key, "create-payment", cancellationToken);
+                var (record, created) = await _uow.IdempotencyRepository.TryCreateAsync(idempotencyKey, "create-payment", cancellationToken);
                 if (record is null) throw new InvalidOperationException("Could not create idempotency record.");
+             
                 if (record.Operation != "create-payment") throw new ConflictException("Idempotency key is already used for a different operation.");
                 if (!created)
                 {
@@ -43,6 +82,12 @@ public class CreatePaymentCommandHandler : ICommandHandler<CreatePaymentCommand,
                         var previous = JsonSerializer.Deserialize<PaymentResultDTO>(record.ResponseJson);
                         await _uow.RollbackTransactionAsync(cancellationToken);
                         if (previous is null) throw new InvalidOperationException("Stored idempotency response is invalid.");
+                        if (idempotencyResponseKey is not null)
+                            await _cache.TrySetAsync(
+                                idempotencyResponseKey,
+                                previous,
+                                TimeSpan.FromHours(24),
+                                cancellationToken);
                         return previous;
                     }
                     await _uow.RollbackTransactionAsync(cancellationToken);
@@ -97,6 +142,12 @@ public class CreatePaymentCommandHandler : ICommandHandler<CreatePaymentCommand,
             }
 
             await _uow.CommitTransactionAsync(cancellationToken);
+            if (idempotencyResponseKey is not null)
+                await _cache.TrySetAsync(
+                    idempotencyResponseKey,
+                    result,
+                    TimeSpan.FromHours(24),
+                    cancellationToken);
             return result;
         }
         catch

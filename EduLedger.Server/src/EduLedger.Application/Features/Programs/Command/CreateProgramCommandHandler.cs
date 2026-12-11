@@ -1,4 +1,5 @@
 ﻿using Cortex.Mediator.Commands;
+using EduLedger.Application.Common.Caching;
 using EduLedger.Application.Contracts;
 using EduLedger.Application.Exceptions;
 using EduLedger.Domain.DTOs;
@@ -10,10 +11,12 @@ namespace EduLedger.Application.Features.Programs.Command;
 public class CreateProgramCommandHandler : ICommandHandler<CreateProgramCommand, ProgramDTO>
 {
     private readonly IApplicationUnitOfWork _uow;
+    private readonly ICacheService _cache;
 
-    public CreateProgramCommandHandler(IApplicationUnitOfWork uow)
+    public CreateProgramCommandHandler(IApplicationUnitOfWork uow, ICacheService cache)
     {
         _uow = uow;
+        _cache = cache;
     }
 
     public async Task<ProgramDTO> Handle(CreateProgramCommand command, CancellationToken cancellationToken)
@@ -76,6 +79,7 @@ public class CreateProgramCommandHandler : ICommandHandler<CreateProgramCommand,
 
         await _uow.TrainingProgramRepository.AddAsync(program, cancellationToken);
         await _uow.SaveAsync(cancellationToken);
+        await _cache.TryRemoveAsync(CacheKeys.ProgramsAll, cancellationToken);
 
         var created = await _uow.TrainingProgramRepository.GetByIdWithCoursesAsync(program.Id, cancellationToken);
         return Map(created!);
