@@ -34,7 +34,7 @@ Run the frontend in a second terminal:
 
 ```powershell
 Set-Location frontend
-npm ci
+npm i
 npm run dev
 ```
 
