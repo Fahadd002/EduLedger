@@ -63,6 +63,17 @@ namespace EduLedger.Infrastructure.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Branches");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("a32e38d1-fae4-41c9-b915-859a59f72a01"),
+                            BranchNumber = (short)1,
+                            Code = "MAIN",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsActive = true,
+                            Name = "Main Branch"
+                        });
                 });
 
             modelBuilder.Entity("EduLedger.Domain.Entities.BranchReceiptCounter", b =>
@@ -79,6 +90,14 @@ namespace EduLedger.Infrastructure.Data.Migrations
                     b.HasKey("BranchId");
 
                     b.ToTable("BranchReceiptCounters");
+
+                    b.HasData(
+                        new
+                        {
+                            BranchId = new Guid("a32e38d1-fae4-41c9-b915-859a59f72a01"),
+                            LastIssuedNumber = 0L,
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        });
                 });
 
             modelBuilder.Entity("EduLedger.Domain.Entities.Course", b =>
@@ -113,6 +132,26 @@ namespace EduLedger.Infrastructure.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Courses");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("a32e38d1-fae4-41c9-b915-859a59f72a02"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Introduction to computer hardware, software, and basic digital skills.",
+                            Fee = 5000L,
+                            IsActive = true,
+                            Name = "Computer Fundamentals"
+                        },
+                        new
+                        {
+                            Id = new Guid("a32e38d1-fae4-41c9-b915-859a59f72a03"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Practical skills using common office productivity applications.",
+                            Fee = 8000L,
+                            IsActive = true,
+                            Name = "Office Applications"
+                        });
                 });
 
             modelBuilder.Entity("EduLedger.Domain.Entities.Enrollment", b =>
@@ -321,6 +360,22 @@ namespace EduLedger.Infrastructure.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("ProgramCourses");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("a32e38d1-fae4-41c9-b915-859a59f72a05"),
+                            CourseId = new Guid("a32e38d1-fae4-41c9-b915-859a59f72a02"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            ProgramId = new Guid("a32e38d1-fae4-41c9-b915-859a59f72a04")
+                        },
+                        new
+                        {
+                            Id = new Guid("a32e38d1-fae4-41c9-b915-859a59f72a06"),
+                            CourseId = new Guid("a32e38d1-fae4-41c9-b915-859a59f72a03"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            ProgramId = new Guid("a32e38d1-fae4-41c9-b915-859a59f72a04")
+                        });
                 });
 
             modelBuilder.Entity("EduLedger.Domain.Entities.SeriLog", b =>
@@ -420,6 +475,16 @@ namespace EduLedger.Infrastructure.Data.Migrations
                     b.HasIndex("Name");
 
                     b.ToTable("TrainingPrograms");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("a32e38d1-fae4-41c9-b915-859a59f72a04"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "A foundation program in computer and office application skills.",
+                            IsActive = true,
+                            Name = "Computer Office Applications"
+                        });
                 });
 
             modelBuilder.Entity("EduLedger.Domain.Entities.BranchReceiptCounter", b =>

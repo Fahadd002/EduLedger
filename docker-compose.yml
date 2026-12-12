@@ -1,13 +1,28 @@
-﻿services:
+services:
+  api:
+    image: fahadpramanik/eduledger-api:latest
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=fee_ledger;Username=postgres;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env file}"
+      Redis__ConnectionString: redis:6379
+    volumes:
+      - eduledger_api_logs:/app/Logs/
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
   postgres:
     image: postgres:16
-    container_name: eduledger-postgres
     environment:
       POSTGRES_DB: fee_ledger
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: 123456
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env file}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - eduledger_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -18,9 +33,8 @@
 
   redis:
     image: redis:7
-    container_name: eduledger-redis
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6380:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -29,3 +43,4 @@
 
 volumes:
   eduledger_pgdata:
+  eduledger_api_logs:

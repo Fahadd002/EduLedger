@@ -26,12 +26,16 @@ public class GetStudentsQueryHandlerTests
         var query = new GetStudentsQuery { Name = "Rah", Mobile = "017" };
         var expected = new List<StudentListItemDTO> { new() { StudentId = Guid.NewGuid(), StudentName = "Rahim", Mobile = "0171" } };
         _mockUow.SetupGet(x => x.StudentRepository).Returns(_mockRepo.Object).Verifiable();
-        _mockRepo.Setup(x => x.GetStudentsAsync("Rah", "017", It.IsAny<CancellationToken>())).ReturnsAsync(expected).Verifiable();
+        _mockRepo.Setup(x => x.GetStudentsPagedAsync("Rah", "017", 1, 10, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((expected, 1, 1))
+            .Verifiable();
 
         var result = await _handler.Handle(query, default);
 
-        result.Count.ShouldBe(1);
-        result[0].StudentName.ShouldBe("Rahim");
+        result.Items.Count.ShouldBe(1);
+        result.Items[0].StudentName.ShouldBe("Rahim");
+        result.Total.ShouldBe(1);
+        result.TotalDisplay.ShouldBe(1);
         _mockRepo.VerifyAll();
     }
 }
