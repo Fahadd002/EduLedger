@@ -21,7 +21,7 @@ Edit `backend\.env` and set the PostgreSQL password in `ConnectionStrings__Defau
 From the repository root, apply the database migrations:
 
 ```powershell
-dotnet ef database update --project "backend\src\EduLedger.Infrastructure\EduLedger.Infrastructure.csproj" --startup-project "backend\src\EduLedger.API\EduLedger.API.csproj"
+dotnet ef database update --context ApplicationDbContext --project .\src\EduLedger.Infrastructure --startup-project .\src\EduLedger.API
 ```
 
 Run the API in one terminal:
